@@ -53,6 +53,14 @@ const Loading = {
     
     await this.delay(100);
 
+    // Continue with remaining steps
+    await this.runLoadingSteps();
+  },
+
+  /**
+   * Execute loading steps 2-6 (shared between start() and continueLoading())
+   */
+  async runLoadingSteps() {
     // Step 2: Load settings
     this.nextStep();
     await this.delay(150);
@@ -222,42 +230,8 @@ const Loading = {
    * Continue loading after update check
    */
   async continueLoading() {
-    // Step 2: Load settings
-    this.nextStep();
-    await this.delay(150);
-
-    // Step 3: Check network modules
-    this.nextStep();
-    if (window.electronAPI && window.electronAPI.checkBypassFiles) {
-      try {
-        const status = await window.electronAPI.checkBypassFiles();
-        if (status.needsDownload) {
-          this.setProgress(50, 'Загрузка сетевых модулей...');
-          const result = await Updater.startDownload();
-          if (!result) {
-            console.log('Download failed, continuing without network mode');
-          }
-        }
-      } catch (e) {
-        console.log('Check bypass files error:', e);
-      }
-    }
-    await this.delay(150);
-
-    // Step 4: Connect
-    this.nextStep();
-    await this.delay(150);
-
-    // Step 5: Prepare UI
-    this.nextStep();
-    await this.delay(100);
-
-    // Step 6: Done
-    this.nextStep();
-    await this.delay(100);
-
-    // Show launcher
-    this.finish();
+    // Use shared loading steps
+    await this.runLoadingSteps();
   },
 
   finish() {
