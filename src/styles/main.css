@@ -1553,3 +1553,235 @@ select:focus, input[type="text"]:focus {
     font-size: 36px;
   }
 }
+
+/* ========================================
+   Telegram Verification Modal
+   ======================================== */
+
+.telegram-verification {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  padding: 20px;
+  text-align: center;
+}
+
+.telegram-logo {
+  font-size: 72px;
+  animation: telegramBounce 2s ease-in-out infinite;
+}
+
+.telegram-logo.success {
+  font-size: 96px;
+  color: var(--green);
+  animation: successPop 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+}
+
+@keyframes telegramBounce {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes successPop {
+  0% {
+    transform: scale(0);
+    opacity: 0;
+  }
+  50% {
+    transform: scale(1.2);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.telegram-title {
+  font-size: 28px;
+  font-weight: 700;
+  color: #ffffff;
+  margin: 0;
+}
+
+.telegram-message {
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 15px;
+  line-height: 1.6;
+  max-width: 400px;
+}
+
+.telegram-message p {
+  margin: 0 0 12px 0;
+}
+
+.telegram-message p:last-child {
+  margin-bottom: 0;
+}
+
+.telegram-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 16px 40px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #0088cc, #00a0e9);
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 700;
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 8px 32px rgba(0, 136, 204, 0.4);
+  transition: all 0.3s ease;
+}
+
+.telegram-btn:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 40px rgba(0, 136, 204, 0.6);
+}
+
+.telegram-btn:active {
+  transform: translateY(-1px);
+}
+
+.telegram-icon {
+  font-size: 24px;
+}
+
+.telegram-verify-btn {
+  padding: 14px 36px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.telegram-verify-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 255, 255, 0.3);
+  color: #ffffff;
+}
+
+.telegram-verify-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.telegram-note {
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 12px;
+  margin-top: -8px;
+}
+
+/* Telegram Bot Verification Steps */
+.telegram-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 400px;
+}
+
+.telegram-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  text-align: left;
+}
+
+.step-number {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #0088cc, #00a0e9);
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.step-content {
+  flex: 1;
+}
+
+.step-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #ffffff;
+  margin-bottom: 4px;
+}
+
+.step-desc {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+/* Telegram Code Input */
+.telegram-code-input {
+  width: 100%;
+}
+
+.telegram-code-input input {
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 600;
+  text-align: center;
+  letter-spacing: 4px;
+  font-family: 'Courier New', monospace;
+  transition: all 0.3s ease;
+}
+
+.telegram-code-input input::placeholder {
+  color: rgba(255, 255, 255, 0.4);
+  letter-spacing: 2px;
+  font-size: 14px;
+}
+
+.telegram-code-input input:focus {
+  outline: none;
+  border-color: #0088cc;
+  background: rgba(0, 136, 204, 0.1);
+  box-shadow: 0 0 20px rgba(0, 136, 204, 0.3);
+}
+
+.telegram-code-input input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Telegram Error Message */
+.telegram-error {
+  color: #ef4444;
+  font-size: 13px;
+  padding: 10px 16px;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: 8px;
+  margin-top: 8px;
+  animation: shakeError 0.5s ease;
+}
+
+@keyframes shakeError {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(8px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}

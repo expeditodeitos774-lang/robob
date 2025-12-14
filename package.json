@@ -32,9 +32,9 @@
     "files": [
       "main.js",
       "preload.js",
+      "lib/**/*",
       "src/**/*",
-      "assets/**/*",
-      "!resources/bypass/**/*"
+      "assets/**/*"
     ],
     "extraResources": [
       {

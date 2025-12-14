@@ -29,13 +29,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // Внешние ссылки (через IPC для безопасности)
   openExternal: (url) => ipcRenderer.invoke('open-external', url),
 
-  // Загрузка/обновление bypass компонентов
-  checkBypassFiles: () => ipcRenderer.invoke('check-bypass-files'),
-  downloadBypassFiles: () => ipcRenderer.invoke('download-bypass-files'),
-  onDownloadProgress: (callback) => {
-    ipcRenderer.on('download-progress', (event, data) => callback(data));
-  },
-
   // Self-update system
   checkLauncherUpdate: () => ipcRenderer.invoke('check-launcher-update'),
   downloadLauncherUpdate: (url) => ipcRenderer.invoke('download-launcher-update', url),
@@ -43,6 +36,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onUpdateProgress: (callback) => {
     ipcRenderer.on('update-progress', (event, data) => callback(data));
   },
+
+  // Telegram verification
+  getTelegramVerified: () => ipcRenderer.invoke('get-telegram-verified'),
+  setTelegramVerified: (verified) => ipcRenderer.invoke('set-telegram-verified', verified),
+  openTelegramChannel: () => ipcRenderer.invoke('open-telegram-channel'),
+  openTelegramBot: () => ipcRenderer.invoke('open-telegram-bot'),
+  verifyTelegramCode: (code) => ipcRenderer.invoke('verify-telegram-code', code),
 
   // Платформа
   platform: process.platform
