@@ -1,8 +1,10 @@
 const { app, BrowserWindow, ipcMain, shell, Tray, Menu, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const { exec, spawn, execFile } = require('child_process');
+const { exec, spawn, execSync } = require('child_process');
 const Store = require('electron-store');
+const https = require('https');
+const http = require('http');
 
 // Встроенные конфигурации bypass (BAT файлы удалены)
 const { getBypassConfig, getAvailableModes: getEmbeddedModes } = require('./lib/bypass-configs');
@@ -32,13 +34,16 @@ let mainWindow;
 let tray = null;
 let winwsProcess = null;
 
-// Проверка прав администратора на Windows
+// Проверка прав администратора на Windows (синхронная версия)
 function isAdmin() {
   if (process.platform !== 'win32') return true;
 
   try {
-    // Попытка записи в системную папку - проверка прав
-    execFile('net', ['session'], { windowsHide: true }, (err) => {});
+    // Проверка прав через команду net session
+    execSync('net session', {
+      windowsHide: true,
+      stdio: 'ignore'
+    });
     return true;
   } catch (e) {
     return false;
@@ -546,7 +551,6 @@ ipcMain.handle('open-external', async (event, url) => {
 
 // Helper function for HTTPS requests
 function httpsRequest(options, postData = null) {
-  const https = require('https');
   return new Promise((resolve, reject) => {
     const req = https.request(options, (res) => {
       let data = '';
@@ -568,7 +572,6 @@ function httpsRequest(options, postData = null) {
 }
 
 function httpsGet(url) {
-  const https = require('https');
   return new Promise((resolve, reject) => {
     https.get(url, (res) => {
       let data = '';
@@ -680,6 +683,16 @@ ipcMain.handle('get-bypass-modes', () => {
   return getAvailableModes();
 });
 
+// Alias for get-network-status (preload.js uses get-bypass-status)
+ipcMain.handle('get-bypass-status', async () => {
+  const isRunning = await checkBypassRunning();
+  return {
+    running: isRunning,
+    available: checkBypassFiles(),
+    mode: store.get('bypassMode', 'general')
+  };
+});
+
 // ============================================
 // AUTO-UPDATER / DOWNLOADER
 // Загрузка компонентов с вашего сервера
@@ -702,6 +715,13 @@ const UPDATE_CONFIG = {
 };
 
 const CURRENT_VERSION = require('./package.json').version;
+
+// =============================================
+// GITHUB REPOSITORY SETTINGS FOR BYPASS DOWNLOAD
+// =============================================
+const GITHUB_OWNER = 'yamineki';  // Change to your GitHub username
+const GITHUB_REPO = 'roboby-files';  // Change to your repository name
+const BYPASS_ASSET_NAME = 'bypass.zip';  // Name of the bypass archive in releases
 
 // ============================================
 // SELF-UPDATE SYSTEM
@@ -765,9 +785,6 @@ function compareVersions(a, b) {
  * Fetch version info from your server
  */
 function fetchVersionInfo(url) {
-  const https = require('https');
-  const http = require('http');
-  
   return new Promise((resolve, reject) => {
     const protocol = url.startsWith('https') ? https : http;
     
@@ -911,9 +928,6 @@ ipcMain.handle('check-bypass-files', async () => {
 
 // Скачивание файлов bypass с GitHub
 ipcMain.handle('download-bypass-files', async () => {
-  const https = require('https');
-  const { createWriteStream, mkdirSync, existsSync } = require('fs');
-
   try {
     // Отправляем начальный статус
     if (mainWindow) {
@@ -944,8 +958,8 @@ ipcMain.handle('download-bypass-files', async () => {
 
     // Создаём папку для bypass
     const bypassPath = getBypassPath();
-    if (!existsSync(bypassPath)) {
-      mkdirSync(bypassPath, { recursive: true });
+    if (!fs.existsSync(bypassPath)) {
+      fs.mkdirSync(bypassPath, { recursive: true });
     }
 
     const zipPath = path.join(bypassPath, 'bypass.zip');
@@ -995,8 +1009,6 @@ ipcMain.handle('download-bypass-files', async () => {
 
 // Получить информацию о последнем релизе
 function getLatestRelease() {
-  const https = require('https');
-
   return new Promise((resolve, reject) => {
     const options = {
       hostname: 'api.github.com',
@@ -1027,9 +1039,6 @@ function getLatestRelease() {
 
 // Скачать файл с прогрессом
 function downloadFile(url, destPath, onProgress) {
-  const https = require('https');
-  const http = require('http');
-
   return new Promise((resolve, reject) => {
     const handleResponse = (res) => {
       // Если редирект - следуем за ним
@@ -1043,7 +1052,7 @@ function downloadFile(url, destPath, onProgress) {
       const totalSize = parseInt(res.headers['content-length'], 10);
       let downloadedSize = 0;
 
-      const file = createWriteStream(destPath);
+      const file = fs.createWriteStream(destPath);
 
       res.on('data', (chunk) => {
         downloadedSize += chunk.length;
