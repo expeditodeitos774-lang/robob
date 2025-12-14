@@ -57,23 +57,8 @@ const Loading = {
     this.nextStep();
     await this.delay(150);
 
-    // Step 3: Check network modules - may need to download
+    // Step 3: Skip bypass download check - only launcher updates
     this.nextStep();
-    if (window.electronAPI && window.electronAPI.checkBypassFiles) {
-      try {
-        const status = await window.electronAPI.checkBypassFiles();
-        if (status.needsDownload) {
-          // Нужно скачать сетевые модули
-          this.setProgress(50, 'Загрузка сетевых модулей...');
-          const result = await Updater.startDownload();
-          if (!result) {
-            console.log('Download failed, continuing without network mode');
-          }
-        }
-      } catch (e) {
-        console.log('Check bypass files error:', e);
-      }
-    }
     await this.delay(150);
 
     // Step 4: Connect
@@ -95,8 +80,117 @@ const Loading = {
     this.nextStep();
     await this.delay(100);
 
-    // Show launcher
-    this.finish();
+    // Check Telegram verification before showing launcher
+    await this.checkTelegramVerification();
+  },
+
+  /**
+   * Check if user has verified Telegram channel membership
+   */
+  async checkTelegramVerification() {
+    if (!window.electronAPI || !window.electronAPI.getTelegramVerified) {
+      this.finish();
+      return;
+    }
+
+    try {
+      const verified = await window.electronAPI.getTelegramVerified();
+      
+      if (!verified) {
+        // Show Telegram verification modal
+        this.showTelegramModal();
+      } else {
+        // User already verified, continue
+        this.finish();
+      }
+    } catch (e) {
+      console.log('Telegram verification check error:', e);
+      this.finish();
+    }
+  },
+
+  /**
+   * Show Telegram channel verification modal
+   */
+  showTelegramModal() {
+    if (this.loadingContent) {
+      this.loadingContent.innerHTML = `
+        <div class="telegram-verification">
+          <div class="telegram-logo">📱</div>
+          <div class="telegram-title">Добро пожаловать в RobBob!</div>
+          <div class="telegram-message">
+            <p>Для использования лаунчера необходимо вступить в наш Telegram канал.</p>
+            <p>Там вы найдёте новости, обновления и поддержку.</p>
+          </div>
+          <button class="telegram-btn" id="openTelegramBtn">
+            <span class="telegram-icon">📢</span>
+            <span>Перейти в Telegram канал</span>
+          </button>
+          <button class="telegram-verify-btn" id="verifyTelegramBtn">
+            Я вступил, проверить →
+          </button>
+          <div class="telegram-note">После вступления в канал нажмите кнопку "Проверить"</div>
+        </div>
+      `;
+      
+      // Add event listeners
+      const openBtn = document.getElementById('openTelegramBtn');
+      const verifyBtn = document.getElementById('verifyTelegramBtn');
+      
+      if (openBtn) {
+        openBtn.addEventListener('click', () => this.openTelegramChannel());
+      }
+      
+      if (verifyBtn) {
+        verifyBtn.addEventListener('click', () => this.verifyTelegramMembership());
+      }
+    }
+  },
+
+  /**
+   * Open Telegram channel
+   */
+  async openTelegramChannel() {
+    if (window.electronAPI && window.electronAPI.openTelegramChannel) {
+      await window.electronAPI.openTelegramChannel();
+    }
+  },
+
+  /**
+   * Verify Telegram membership - simplified version
+   * In production, this should verify with your backend/bot
+   */
+  async verifyTelegramMembership() {
+    const verifyBtn = document.getElementById('verifyTelegramBtn');
+    if (verifyBtn) {
+      verifyBtn.textContent = 'Проверка...';
+      verifyBtn.disabled = true;
+    }
+
+    // Simulate verification delay
+    await this.delay(1500);
+
+    // For now, we'll mark as verified when user clicks
+    // In production, implement actual verification via Telegram Bot API
+    if (window.electronAPI && window.electronAPI.setTelegramVerified) {
+      await window.electronAPI.setTelegramVerified(true);
+      
+      // Show success message
+      if (this.loadingContent) {
+        this.loadingContent.innerHTML = `
+          <div class="telegram-verification">
+            <div class="telegram-logo success">✓</div>
+            <div class="telegram-title">Спасибо!</div>
+            <div class="telegram-message">
+              <p>Добро пожаловать в сообщество RobBob!</p>
+            </div>
+          </div>
+        `;
+      }
+      
+      await this.delay(1500);
+      this.finish();
+    }
   },
 
   /**
@@ -226,22 +320,8 @@ const Loading = {
     this.nextStep();
     await this.delay(150);
 
-    // Step 3: Check network modules
+    // Step 3: Skip bypass download
     this.nextStep();
-    if (window.electronAPI && window.electronAPI.checkBypassFiles) {
-      try {
-        const status = await window.electronAPI.checkBypassFiles();
-        if (status.needsDownload) {
-          this.setProgress(50, 'Загрузка сетевых модулей...');
-          const result = await Updater.startDownload();
-          if (!result) {
-            console.log('Download failed, continuing without network mode');
-          }
-        }
-      } catch (e) {
-        console.log('Check bypass files error:', e);
-      }
-    }
     await this.delay(150);
 
     // Step 4: Connect
@@ -256,8 +336,8 @@ const Loading = {
     this.nextStep();
     await this.delay(100);
 
-    // Show launcher
-    this.finish();
+    // Check Telegram verification before showing launcher
+    await this.checkTelegramVerification();
   },
 
   finish() {

@@ -681,8 +681,8 @@ ipcMain.handle('get-bypass-modes', () => {
 });
 
 // ============================================
-// AUTO-UPDATER / DOWNLOADER
-// Загрузка компонентов с вашего сервера
+// AUTO-UPDATER
+// Загрузка обновлений лаунчера с вашего сервера
 // ============================================
 
 // =============================================
@@ -694,11 +694,15 @@ const UPDATE_CONFIG = {
   versionUrl: 'https://your-server.com/api/launcher/version.json',
   
   // URL для скачивания лаунчера (можно указать здесь напрямую или в version.json)
-  downloadUrl: 'https://your-server.com/files/RobBob-Setup.exe',
-  
-  // URL для bypass файлов
-  bypassVersionUrl: 'https://your-server.com/api/bypass/version.json',
-  bypassDownloadUrl: 'https://your-server.com/files/bypass.zip'
+  downloadUrl: 'https://your-server.com/files/RobBob-Setup.exe'
+};
+
+// =============================================
+// TELEGRAM CHANNEL CONFIGURATION
+// =============================================
+const TELEGRAM_CONFIG = {
+  // URL вашего Telegram канала
+  channelUrl: 'https://t.me/your_channel_name'
 };
 
 const CURRENT_VERSION = require('./package.json').version;
@@ -894,136 +898,31 @@ ipcMain.handle('get-launcher-version', () => {
   return CURRENT_VERSION;
 });
 
-// Проверка наличия файлов bypass
-ipcMain.handle('check-bypass-files', async () => {
-  const bypassPath = getBypassPath();
-  const winwsPath = path.join(bypassPath, 'bin', 'winws.exe');
+// ============================================
+// TELEGRAM CHANNEL VERIFICATION
+// ============================================
 
-  const exists = fs.existsSync(winwsPath);
-  const currentVersion = store.get('bypassVersion', null);
-
-  return {
-    exists,
-    needsDownload: !exists,
-    currentVersion
-  };
+// Get Telegram verification status
+ipcMain.handle('get-telegram-verified', () => {
+  return store.get('telegramVerified', false);
 });
 
-// Скачивание файлов bypass с GitHub
-ipcMain.handle('download-bypass-files', async () => {
-  const https = require('https');
-  const { createWriteStream, mkdirSync, existsSync } = require('fs');
+// Set Telegram verification status
+ipcMain.handle('set-telegram-verified', async (event, verified) => {
+  store.set('telegramVerified', verified);
+  return true;
+});
 
+// Open Telegram channel
+ipcMain.handle('open-telegram-channel', async () => {
   try {
-    // Отправляем начальный статус
-    if (mainWindow) {
-      mainWindow.webContents.send('download-progress', {
-        percent: 0,
-        status: 'Получение информации о релизе...'
-      });
-    }
-
-    // Получаем информацию о последнем релизе
-    const releaseInfo = await getLatestRelease();
-    if (!releaseInfo) {
-      return { success: false, error: 'Не удалось получить информацию о релизе' };
-    }
-
-    // Ищем нужный asset
-    const asset = releaseInfo.assets.find(a => a.name === BYPASS_ASSET_NAME);
-    if (!asset) {
-      return { success: false, error: 'Файл bypass.zip не найден в релизе' };
-    }
-
-    if (mainWindow) {
-      mainWindow.webContents.send('download-progress', {
-        percent: 5,
-        status: 'Начинаем загрузку...'
-      });
-    }
-
-    // Создаём папку для bypass
-    const bypassPath = getBypassPath();
-    if (!existsSync(bypassPath)) {
-      mkdirSync(bypassPath, { recursive: true });
-    }
-
-    const zipPath = path.join(bypassPath, 'bypass.zip');
-
-    // Скачиваем файл
-    await downloadFile(asset.browser_download_url, zipPath, (percent) => {
-      if (mainWindow) {
-        mainWindow.webContents.send('download-progress', {
-          percent: 5 + (percent * 0.7), // 5-75%
-          status: 'Загрузка: ' + Math.round(percent) + '%'
-        });
-      }
-    });
-
-    if (mainWindow) {
-      mainWindow.webContents.send('download-progress', {
-        percent: 80,
-        status: 'Распаковка файлов...'
-      });
-    }
-
-    // Распаковываем архив
-    await extractZip(zipPath, bypassPath);
-
-    // Удаляем zip
-    try {
-      fs.unlinkSync(zipPath);
-    } catch (e) {}
-
-    // Сохраняем версию
-    store.set('bypassVersion', releaseInfo.tag_name);
-
-    if (mainWindow) {
-      mainWindow.webContents.send('download-progress', {
-        percent: 100,
-        status: 'Готово!'
-      });
-    }
-
-    return { success: true, version: releaseInfo.tag_name };
-
+    await shell.openExternal(TELEGRAM_CONFIG.channelUrl);
+    return true;
   } catch (err) {
-    console.error('Download error:', err);
-    return { success: false, error: err.message };
+    console.error('Failed to open Telegram channel:', err);
+    return false;
   }
 });
-
-// Получить информацию о последнем релизе
-function getLatestRelease() {
-  const https = require('https');
-
-  return new Promise((resolve, reject) => {
-    const options = {
-      hostname: 'api.github.com',
-      path: `/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`,
-      method: 'GET',
-      headers: {
-        'User-Agent': 'RobBob-Launcher',
-        'Accept': 'application/vnd.github.v3+json'
-      }
-    };
-
-    const req = https.request(options, (res) => {
-      let data = '';
-      res.on('data', chunk => data += chunk);
-      res.on('end', () => {
-        try {
-          resolve(JSON.parse(data));
-        } catch (e) {
-          resolve(null);
-        }
-      });
-    });
-
-    req.on('error', () => resolve(null));
-    req.end();
-  });
-}
 
 // Скачать файл с прогрессом
 function downloadFile(url, destPath, onProgress) {
