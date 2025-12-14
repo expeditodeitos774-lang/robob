@@ -41,6 +41,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getTelegramVerified: () => ipcRenderer.invoke('get-telegram-verified'),
   setTelegramVerified: (verified) => ipcRenderer.invoke('set-telegram-verified', verified),
   openTelegramChannel: () => ipcRenderer.invoke('open-telegram-channel'),
+  openTelegramBot: () => ipcRenderer.invoke('open-telegram-bot'),
+  verifyTelegramCode: (code) => ipcRenderer.invoke('verify-telegram-code', code),
 
   // Платформа
   platform: process.platform

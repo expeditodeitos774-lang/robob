@@ -110,40 +110,80 @@ const Loading = {
   },
 
   /**
-   * Show Telegram channel verification modal
+   * Show Telegram channel verification modal with bot code verification
    */
   showTelegramModal() {
     if (this.loadingContent) {
       this.loadingContent.innerHTML = `
         <div class="telegram-verification">
-          <div class="telegram-logo">📱</div>
-          <div class="telegram-title">Добро пожаловать в RobBob!</div>
+          <div class="telegram-logo">🤖</div>
+          <div class="telegram-title">Верификация через Telegram</div>
           <div class="telegram-message">
-            <p>Для использования лаунчера необходимо вступить в наш Telegram канал.</p>
-            <p>Там вы найдёте новости, обновления и поддержку.</p>
+            <p>Для использования лаунчера необходимо подтвердить подписку на канал через нашего бота.</p>
           </div>
-          <button class="telegram-btn" id="openTelegramBtn">
-            <span class="telegram-icon">📢</span>
-            <span>Перейти в Telegram канал</span>
+          
+          <div class="telegram-steps">
+            <div class="telegram-step">
+              <div class="step-number">1</div>
+              <div class="step-content">
+                <div class="step-title">Откройте бота и подпишитесь на канал</div>
+                <div class="step-desc">Бот проверит подписку и выдаст код</div>
+              </div>
+            </div>
+            <button class="telegram-btn" id="openBotBtn">
+              <span class="telegram-icon">🤖</span>
+              <span>Открыть бота</span>
+            </button>
+            
+            <div class="telegram-step">
+              <div class="step-number">2</div>
+              <div class="step-content">
+                <div class="step-title">Введите код из бота</div>
+                <div class="step-desc">Скопируйте код, который вам выдал бот</div>
+              </div>
+            </div>
+            <div class="telegram-code-input">
+              <input type="text" id="verificationCode" placeholder="Введите код" maxlength="20" autocomplete="off">
+            </div>
+          </div>
+          
+          <button class="telegram-verify-btn" id="verifyCodeBtn">
+            Подтвердить код →
           </button>
-          <button class="telegram-verify-btn" id="verifyTelegramBtn">
-            Я вступил, проверить →
-          </button>
-          <div class="telegram-note">После вступления в канал нажмите кнопку "Проверить"</div>
+          <div class="telegram-error" id="verificationError" style="display: none;"></div>
         </div>
       `;
       
       // Add event listeners
-      const openBtn = document.getElementById('openTelegramBtn');
-      const verifyBtn = document.getElementById('verifyTelegramBtn');
+      const openBotBtn = document.getElementById('openBotBtn');
+      const verifyCodeBtn = document.getElementById('verifyCodeBtn');
+      const codeInput = document.getElementById('verificationCode');
       
-      if (openBtn) {
-        openBtn.addEventListener('click', () => this.openTelegramChannel());
+      if (openBotBtn) {
+        openBotBtn.addEventListener('click', () => this.openTelegramBot());
       }
       
-      if (verifyBtn) {
-        verifyBtn.addEventListener('click', () => this.verifyTelegramMembership());
+      if (verifyCodeBtn) {
+        verifyCodeBtn.addEventListener('click', () => this.verifyCode());
       }
+      
+      // Allow Enter key to submit
+      if (codeInput) {
+        codeInput.addEventListener('keypress', (e) => {
+          if (e.key === 'Enter') {
+            this.verifyCode();
+          }
+        });
+      }
+    }
+  },
+
+  /**
+   * Open Telegram bot
+   */
+  async openTelegramBot() {
+    if (window.electronAPI && window.electronAPI.openTelegramBot) {
+      await window.electronAPI.openTelegramBot();
     }
   },
 
@@ -157,40 +197,103 @@ const Loading = {
   },
 
   /**
-   * Verify Telegram membership - simplified version
-   * In production, this should verify with your backend/bot
+   * Verify code through backend API
    */
-  async verifyTelegramMembership() {
-    const verifyBtn = document.getElementById('verifyTelegramBtn');
+  async verifyCode() {
+    const codeInput = document.getElementById('verificationCode');
+    const verifyBtn = document.getElementById('verifyCodeBtn');
+    const errorDiv = document.getElementById('verificationError');
+    
+    const code = codeInput ? codeInput.value.trim() : '';
+    
+    if (!code) {
+      this.showVerificationError('Введите код из бота');
+      return;
+    }
+    
+    // Disable button and show loading
     if (verifyBtn) {
       verifyBtn.textContent = 'Проверка...';
       verifyBtn.disabled = true;
     }
-
-    // Simulate verification delay
-    await this.delay(1500);
-
-    // For now, we'll mark as verified when user clicks
-    // In production, implement actual verification via Telegram Bot API
-    if (window.electronAPI && window.electronAPI.setTelegramVerified) {
-      await window.electronAPI.setTelegramVerified(true);
-      
-      // Show success message
-      if (this.loadingContent) {
-        this.loadingContent.innerHTML = `
-          <div class="telegram-verification">
-            <div class="telegram-logo success">✓</div>
-            <div class="telegram-title">Спасибо!</div>
-            <div class="telegram-message">
-              <p>Добро пожаловать в сообщество RobBob!</p>
-            </div>
-          </div>
-        `;
-      }
-      
-      await this.delay(1500);
-      this.finish();
+    if (codeInput) {
+      codeInput.disabled = true;
     }
+    if (errorDiv) {
+      errorDiv.style.display = 'none';
+    }
+
+    try {
+      // Call API to verify the code
+      if (window.electronAPI && window.electronAPI.verifyTelegramCode) {
+        const result = await window.electronAPI.verifyTelegramCode(code);
+        
+        if (result.success) {
+          // Mark as verified
+          await window.electronAPI.setTelegramVerified(true);
+          
+          // Show success message
+          this.showVerificationSuccess();
+        } else {
+          // Show error
+          this.showVerificationError(result.error || 'Неверный код. Попробуйте ещё раз.');
+          
+          // Re-enable inputs
+          if (verifyBtn) {
+            verifyBtn.textContent = 'Подтвердить код →';
+            verifyBtn.disabled = false;
+          }
+          if (codeInput) {
+            codeInput.disabled = false;
+            codeInput.focus();
+            codeInput.select();
+          }
+        }
+      }
+    } catch (e) {
+      console.error('Verification error:', e);
+      this.showVerificationError('Ошибка подключения. Попробуйте позже.');
+      
+      // Re-enable inputs
+      if (verifyBtn) {
+        verifyBtn.textContent = 'Подтвердить код →';
+        verifyBtn.disabled = false;
+      }
+      if (codeInput) {
+        codeInput.disabled = false;
+      }
+    }
+  },
+
+  /**
+   * Show verification error message
+   */
+  showVerificationError(message) {
+    const errorDiv = document.getElementById('verificationError');
+    if (errorDiv) {
+      errorDiv.textContent = message;
+      errorDiv.style.display = 'block';
+    }
+  },
+
+  /**
+   * Show verification success and continue to launcher
+   */
+  async showVerificationSuccess() {
+    if (this.loadingContent) {
+      this.loadingContent.innerHTML = `
+        <div class="telegram-verification">
+          <div class="telegram-logo success">✓</div>
+          <div class="telegram-title">Верификация успешна!</div>
+          <div class="telegram-message">
+            <p>Добро пожаловать в сообщество RobBob!</p>
+          </div>
+        </div>
+      `;
+    }
+    
+    await this.delay(1500);
+    this.finish();
   },
 
   /**

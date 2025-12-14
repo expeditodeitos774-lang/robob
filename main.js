@@ -698,11 +698,19 @@ const UPDATE_CONFIG = {
 };
 
 // =============================================
-// TELEGRAM CHANNEL CONFIGURATION
+// TELEGRAM BOT VERIFICATION CONFIGURATION
 // =============================================
 const TELEGRAM_CONFIG = {
   // URL вашего Telegram канала
-  channelUrl: 'https://t.me/your_channel_name'
+  channelUrl: 'https://t.me/your_channel_name',
+  
+  // URL вашего Telegram бота (который проверяет подписку и выдаёт код)
+  botUrl: 'https://t.me/your_bot_username',
+  
+  // URL API для проверки кода верификации
+  // Ваш сервер должен принимать POST запрос с { code: "USER_CODE" }
+  // и возвращать { success: true/false, error?: "message" }
+  verifyApiUrl: 'https://your-server.com/api/verify-telegram-code'
 };
 
 const CURRENT_VERSION = require('./package.json').version;
@@ -921,6 +929,71 @@ ipcMain.handle('open-telegram-channel', async () => {
   } catch (err) {
     console.error('Failed to open Telegram channel:', err);
     return false;
+  }
+});
+
+// Open Telegram bot
+ipcMain.handle('open-telegram-bot', async () => {
+  try {
+    await shell.openExternal(TELEGRAM_CONFIG.botUrl);
+    return true;
+  } catch (err) {
+    console.error('Failed to open Telegram bot:', err);
+    return false;
+  }
+});
+
+// Verify Telegram code via API
+ipcMain.handle('verify-telegram-code', async (event, code) => {
+  try {
+    const https = require('https');
+    const http = require('http');
+    const url = new URL(TELEGRAM_CONFIG.verifyApiUrl);
+    
+    const postData = JSON.stringify({ code });
+    const protocol = url.protocol === 'https:' ? https : http;
+    
+    return new Promise((resolve) => {
+      const req = protocol.request({
+        hostname: url.hostname,
+        port: url.port || (url.protocol === 'https:' ? 443 : 80),
+        path: url.pathname + url.search,
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(postData),
+          'User-Agent': 'RobBob-Launcher'
+        },
+        timeout: 15000
+      }, (res) => {
+        let data = '';
+        res.on('data', chunk => data += chunk);
+        res.on('end', () => {
+          try {
+            const result = JSON.parse(data);
+            resolve(result);
+          } catch (e) {
+            resolve({ success: false, error: 'Ошибка сервера. Попробуйте позже.' });
+          }
+        });
+      });
+      
+      req.on('error', (err) => {
+        console.error('Verification API error:', err);
+        resolve({ success: false, error: 'Не удалось подключиться к серверу.' });
+      });
+      
+      req.on('timeout', () => {
+        req.destroy();
+        resolve({ success: false, error: 'Время ожидания истекло.' });
+      });
+      
+      req.write(postData);
+      req.end();
+    });
+  } catch (err) {
+    console.error('Verification error:', err);
+    return { success: false, error: 'Ошибка верификации.' };
   }
 });
 
